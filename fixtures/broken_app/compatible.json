@@ -1,0 +1,8 @@
+{
+  "python": "3.12.8", "pip_check_exit": 0,
+  "pip_check": "No broken requirements found.",
+  "packages": [
+    {"name":"tracewise-core","version":"2.2.0","requires_dist":[]},
+    {"name":"tracewise-plugin","version":"1.4.0","requires_dist":["tracewise-core<3,>=2"]}
+  ]
+}

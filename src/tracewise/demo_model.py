@@ -1,0 +1,155 @@
+"""离线策略根据已收集的观察结果决策，不调用模型服务。"""
+
+from __future__ import annotations
+
+import re
+
+from langchain_core.messages import AIMessage
+from packaging.specifiers import SpecifierSet
+from packaging.utils import canonicalize_name
+from packaging.version import InvalidVersion
+
+from .report import CHECK, DECLARED, ENV, SEARCH, SOURCE, TRACE, Report, observations
+
+
+def _batch(offset, requests):
+    calls = [
+        {"name": name, "args": args, "id": f"local-{i}"}
+        for i, (name, args) in enumerate(requests, offset + 1)
+    ]
+    return AIMessage(content="", tool_calls=calls)
+
+
+def _module(trace):
+    match = re.search(r"(?:No module named|from) ['\"]([\w.]+)['\"]", trace.get("message", ""))
+    return match[1].split(".")[0] if match else ""
+
+
+def _declared(manifest):
+    return [
+        r for r in manifest.get("requirements", []) if r["scope"] == "runtime" and not r["marker"]
+    ]
+
+
+def _names(trace, manifest):
+    names = []
+    module = _module(trace)
+    if module and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*[a-zA-Z0-9]|[a-zA-Z0-9]", module):
+        names.append(
+            {"PIL": "Pillow", "yaml": "PyYAML", "sklearn": "scikit-learn"}.get(module, module)
+        )
+    names.extend(r["name"] for r in _declared(manifest))
+    return ",".join(list(dict.fromkeys(names))[:12])
+
+
+def _direct_mismatch(manifest, env):
+    installed = {canonicalize_name(d["name"]): d["version"] for d in env.get("packages", [])}
+    for req in _declared(manifest):
+        version = installed.get(canonicalize_name(req["name"]))
+        try:
+            if version and not SpecifierSet(req["specifier"]).contains(version, prereleases=True):
+                return f"{req['raw']} 与所选环境的 {version} 不一致。"
+        except InvalidVersion:
+            continue
+    return ""
+
+
+def _report(events, by_name):
+    trace, manifest, env = (by_name.get(k, {}) for k in (TRACE, DECLARED, ENV))
+    exc = trace.get("exception_type")
+    cause = "现有证据不足以确定根因。"
+    verify = "比对实际启动解释器、入口与项目目录，保留完整的最后一段异常，在独立环境做最小复现。"
+    unknown = "未执行目标代码，运行时行为尚未验证。"
+    if env.get("conflicts"):
+        row = env["conflicts"][0]
+        cause = (
+            f"{row['dependent']} 要求 {row['package']}{row['requires']}，"
+            f"但当前是 {row['installed']}。存在版本冲突；是否导致本次导入错误仍需复现确认。"
+        )
+        if CHECK in by_name:
+            check = by_name[CHECK]
+            if check.get("valid") is True:
+                cause += (
+                    f"按示例假设将直接依赖改为 {check['candidate_version']}，"
+                    "该版本满足已核对的反向约束。"
+                )
+            elif check.get("valid") is False:
+                cause += "示例候选版本未通过约束核对。"
+        verify = (
+            "先查插件支持范围和符号变更记录。在一次性环境对齐依赖，重新解析后做 pip check，"
+            "再复现原导入；若仍失败，转查同名模块遮蔽或循环导入。"
+        )
+        unknown = (
+            "候选版本是否已发布、可安装并导出所需符号尚未验证；"
+            "版本冲突也不能单独证明导入失败由此导致。"
+        )
+    elif mismatch := _direct_mismatch(manifest, env):
+        cause = mismatch + "环境可能与项目声明不同步，尚不能据此判断异常根因。"
+        verify = "在独立环境按原项目声明重新解析并复现；若报错不变，排除这项版本差异。"
+    elif exc == "ModuleNotFoundError":
+        module = _module(trace)
+        cause = f"当前导入路径无法解析模块 {module or '（名称未知）'}。"
+        names = {canonicalize_name(d["name"]) for d in env.get("packages", [])}
+        if module == "PIL":
+            cause += "PIL 通常由 Pillow 提供。"
+            if env.get("available") and "pillow" in env["requested"] and "pillow" not in names:
+                cause += "当前环境未发现 Pillow 的分发记录。"
+        verify = (
+            "核对启动器、工作目录和导入名对应的分发包。若实际环境已包含该包，转查路径和包布局。"
+        )
+        unknown = "导入名不一定等于分发名；不能据此直接安装同名包。"
+    elif exc == "ImportError":
+        cause = "优先排查导出符号变化、同名模块遮蔽或循环导入。已收集的元数据不足以认定版本冲突。"
+        verify = (
+            "核对实际加载路径、公开 API 和导入顺序；即使 pip check 通过，也要单独复现失败导入。"
+        )
+        unknown = "未验证加载的文件、符号是否存在或模块是否初始化完成。"
+    if not env.get("available"):
+        unknown = "环境未知，未采集到安装元数据；" + unknown
+    ids = [e["id"] for e in events if "error" not in e["data"]]
+    return Report(hypothesis=cause[:890], evidence=ids, verify=verify, unknown=unknown)
+
+
+class LocalPolicy:
+    def __init__(self, *, demo=False):
+        self.demo = demo
+
+    def bind_tools(self, tools):
+        self.tools = {t.name for t in tools}
+        return self
+
+    def invoke(self, messages):
+        events = observations(messages)
+        if not events:
+            return _batch(0, [(TRACE, {}), (DECLARED, {})])
+        facts = {e["tool"]: e["data"] for e in events}
+        trace = facts[TRACE]
+        if ENV not in facts:
+            names = _names(trace, facts[DECLARED])
+            steps = [(ENV, {"packages": names})]
+            if SOURCE in self.tools and trace.get("frames"):
+                frame = trace["frames"][-1]
+                steps.append((SOURCE, {"path": frame["path"], "line": frame["line"]}))
+            exc = trace.get("exception_type", "")
+            if exc in ("ImportError", "ModuleNotFoundError"):
+                steps.append((SEARCH, {"query": exc + " " + trace.get("message", "")[:120]}))
+            return _batch(len(events), steps)
+        if (
+            self.demo
+            and CHECK not in facts
+            and any(c["package"] == "tracewise-core" for c in facts[ENV].get("conflicts", []))
+        ):
+            return _batch(
+                len(events),
+                [
+                    (
+                        CHECK,
+                        {
+                            "package": "tracewise-core",
+                            "version": "1.9.8",
+                            "proposed_constraint": ">=1.9,<2",
+                        },
+                    )
+                ],
+            )
+        return AIMessage(content=_report(events, facts).model_dump_json())

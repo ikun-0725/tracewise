@@ -1,0 +1,8 @@
+{
+  "python": "3.12.8", "pip_check_exit": 1,
+  "pip_check": "tracewise-plugin 1.4.0 requires tracewise-core<2,>=1, but you have tracewise-core 2.2.0.",
+  "packages": [
+    {"name":"tracewise-core","version":"2.2.0","requires_dist":[]},
+    {"name":"tracewise-plugin","version":"1.4.0","requires_dist":["tracewise-core<2,>=1"]}
+  ]
+}

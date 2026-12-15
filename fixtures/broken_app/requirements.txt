@@ -1,0 +1,2 @@
+tracewise-core>=2,<3
+tracewise-plugin==1.4.0

@@ -1,0 +1,10 @@
+[
+  ["cannot import name circular import", "knowledge/python-imports.md:7"],
+  ["PIL Pillow distribution name", "knowledge/python-imports.md:3"],
+  ["ModuleNotFoundError local file shadowed", "knowledge/python-imports.md:5"],
+  ["pip check installed dependencies", "knowledge/dependencies.md:3"],
+  ["environment markers PEP 508", "knowledge/dependencies.md:7"],
+  ["pyproject.toml optional dependencies", "knowledge/project-metadata.md:3"],
+  ["why not upgrade everything to fix incident", "knowledge/dependencies.md:9"],
+  ["解释器和编辑器不是同一个环境", "knowledge/python-imports.md:9"]
+]

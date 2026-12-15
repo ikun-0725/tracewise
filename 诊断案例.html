@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>栈诊 · Python 故障对照笔记</title>
+<style>
+:root{--ink:#202e31;--teal:#006a62;--rust:#aa4528;--line:#ccd4cd;--faint:#526665;--paper:#faf9f4;--mono:Consolas,'Courier New',monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 'Microsoft YaHei UI','PingFang SC',sans-serif}
+main{width:min(1110px,90%);margin:auto}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:24px 0 17px;border-bottom:2px solid var(--ink)}header b{font-size:22px;letter-spacing:1px}header b:before{content:'///';color:var(--teal);letter-spacing:-2px;margin-right:12px;font:bold 25px var(--mono)}
+header span,em,footer{font-size:13px;font-style:normal;font-weight:400;color:var(--faint)}header span{border-left:3px solid var(--rust);padding-left:10px}
+nav{display:flex;border-bottom:1px solid var(--line);gap:36px;margin-bottom:30px}label{cursor:pointer;padding:14px 2px 11px;border-bottom:3px solid transparent;color:var(--faint)}label i{font:13px var(--mono);margin-right:10px}label:hover,summary:hover{color:var(--teal);background:#edf2ec}
+input{position:absolute;width:1px;height:1px;opacity:0}article{display:none}#a:checked~.conflict,#b:checked~.compatible,#c:checked~.missing{display:block}
+#a:checked~nav [for=a],#b:checked~nav [for=b],#c:checked~nav [for=c]{border-color:var(--teal);color:var(--teal);font-weight:700}
+#a:focus-visible~nav [for=a],#b:focus-visible~nav [for=b],#c:focus-visible~nav [for=c]{outline:2px solid var(--teal)}
+small,.id,.count,.refs{color:var(--teal);font:600 13px/1.6 var(--mono);letter-spacing:.04em}h1{font-size:clamp(24px,3.3vw,38px);line-height:1.4;margin:6px 0}p{margin:4px 0 14px;overflow-wrap:anywhere}.intro{color:var(--faint)}
+pre,code,.body{font:14px/1.62 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}pre{padding:16px 20px;background:#e9eee9;max-height:340px;overflow:auto;font-size:13px}
+.trace{background:#193335;color:#ebf7ef;border-left:5px solid #da815c;padding:18px 24px;margin:18px 0 30px;font-size:15px}
+.cols{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:5%;align-items:start}h2{font-size:20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--ink);padding-bottom:9px;margin:0}
+details{border-bottom:1px solid var(--line)}summary{display:grid;grid-template-columns:35px minmax(0,1fr) 16px;cursor:pointer;padding:14px 0;list-style:none}summary::-webkit-details-marker{display:none}summary:after{content:'+';font:21px var(--mono);color:var(--teal)}details[open] summary:after{content:'−'}
+summary code{font-size:13px;color:var(--faint);margin-left:14px}.id{padding-top:4px}.body{display:block;padding-top:5px}.count{margin:15px 0}.refs{border-top:1px dashed var(--line);padding-top:12px}
+aside{background:#f0efe6;border-top:3px solid var(--rust);padding:16px 24px 24px}aside h2{border-bottom-color:var(--line)}h3{margin:16px 0 4px;font-size:15px;color:var(--rust)}aside p{font-size:15px}
+footer{margin:36px 0;padding-top:15px;border-top:1px solid var(--line)}
+@media(max-width:760px){header{padding:16px 0}header span{font-size:12px}nav{gap:0;justify-content:space-between;margin-bottom:20px}label{font-size:14px}label i{display:none}.cols{display:flex;flex-direction:column-reverse;gap:24px}aside,section{width:100%}summary code{display:block;margin:0}.trace{font-size:13px;padding:12px}aside{padding:14px}h2{font-size:18px}}
+@media print{nav{display:none}article{display:block!important;break-before:page}article:first-of-type{break-before:auto}details,aside{break-inside:avoid}.trace{color:black;background:white}body{font-size:12px}}
+</style></head><body><main>
+<header><b>栈诊 <span style="border:0;padding:0;font:600 16px Consolas,monospace">TRACEWISE</span></b><span>故障对照笔记　/　合成数据 · 离线规则，未调用大模型</span></header>
+<input type="radio" id="a" name="case" checked><input type="radio" id="b" name="case"><input type="radio" id="c" name="case">
+<nav aria-label="诊断案例"><label for="a"><i>01</i>版本冲突</label><label for="b"><i>02</i>兼容对照</label><label for="c"><i>03</i>模块缺失</label></nav>
+<article class="conflict">
+      <small>CASE 01 / 03　 ·　PYTHON 3.12.8
+      </small><h1>插件要求旧版本，项目却指定了新版。</h1><p class="intro">把 E2 的直接声明和 E3 的插件要求放在一起看：两个范围没有交集。</p>
+      <pre class="trace">Traceback (most recent call last):
+  File &quot;src/service.py&quot;, line 1, in &lt;module&gt;
+    from tracewise_core import ClientConfig
+ImportError: cannot import name &#x27;ClientConfig&#x27; from &#x27;tracewise_core&#x27;</pre>
+      <div class="cols"><section><h2>调查记录 <em>点击条目展开工具原文</em></h2><details><summary><span class="id">E1</span>
+      <span><strong>异常</strong><code>analyze_traceback</code>
+      <span class="body">ImportError: cannot import name &#x27;ClientConfig&#x27; from &#x27;tracewise_core&#x27;</span></span></summary>
+      <pre>{
+  &quot;exception_type&quot;: &quot;ImportError&quot;,
+  &quot;message&quot;: &quot;cannot import name &#x27;ClientConfig&#x27; from &#x27;tracewise_core&#x27;&quot;,
+  &quot;frames&quot;: [
+    {
+      &quot;path&quot;: &quot;src/service.py&quot;,
+      &quot;line&quot;: 1,
+      &quot;function&quot;: &quot;&lt;module&gt;&quot;
+    }
+  ]
+}</pre></details><details><summary><span class="id">E2</span>
+      <span><strong>项目声明</strong><code>inspect_project_manifests</code>
+      <span class="body">requirements.txt:1  tracewise-core&gt;=2,&lt;3 (runtime)
+requirements.txt:2  tracewise-plugin==1.4.0 (runtime)</span></span></summary>
+      <pre>{
+  &quot;manifests&quot;: [
+    {
+      &quot;path&quot;: &quot;requirements.txt&quot;,
+      &quot;bytes&quot;: 45
+    }
+  ],
+  &quot;requirements&quot;: [
+    {
+      &quot;name&quot;: &quot;tracewise-core&quot;,
+      &quot;specifier&quot;: &quot;&lt;3,&gt;=2&quot;,
+      &quot;raw&quot;: &quot;tracewise-core&gt;=2,&lt;3&quot;,
+      &quot;source&quot;: &quot;requirements.txt&quot;,
+      &quot;line&quot;: 1,
+      &quot;scope&quot;: &quot;runtime&quot;,
+      &quot;marker&quot;: null
+    },
+    {
+      &quot;name&quot;: &quot;tracewise-plugin&quot;,
+      &quot;specifier&quot;: &quot;==1.4.0&quot;,
+      &quot;raw&quot;: &quot;tracewise-plugin==1.4.0&quot;,
+      &quot;source&quot;: &quot;requirements.txt&quot;,
+      &quot;line&quot;: 2,
+      &quot;scope&quot;: &quot;runtime&quot;,
+      &quot;marker&quot;: null
+    }
+  ],
+  &quot;notices&quot;: []
+}</pre></details><details><summary><span class="id">E3</span>
+      <span><strong>环境快照</strong><code>inspect_python_environment</code>
+      <span class="body">Python 3.12.8 · pip check：发现问题
+tracewise-core 2.2.0
+tracewise-plugin 1.4.0
+冲突：tracewise-plugin 要求 tracewise-core&lt;2,&gt;=1，实际 2.2.0</span></span></summary>
+      <pre>{
+  &quot;source&quot;: &quot;synthetic&quot;,
+  &quot;python&quot;: &quot;3.12.8&quot;,
+  &quot;available&quot;: true,
+  &quot;pip_check_exit&quot;: 1,
+  &quot;requested&quot;: [
+    &quot;tracewise-core&quot;,
+    &quot;tracewise-plugin&quot;
+  ],
+  &quot;packages&quot;: [
+    {
+      &quot;name&quot;: &quot;tracewise-core&quot;,
+      &quot;version&quot;: &quot;2.2.0&quot;
+    },
+    {
+      &quot;name&quot;: &quot;tracewise-plugin&quot;,
+      &quot;version&quot;: &quot;1.4.0&quot;
+    }
+  ],
+  &quot;reverse&quot;: [
+    {
+      &quot;dependent&quot;: &quot;tracewise-plugin&quot;,
+      &quot;package&quot;: &quot;tracewise-core&quot;,
+      &quot;requires&quot;: &quot;&lt;2,&gt;=1&quot;,
+      &quot;known&quot;: true
+    }
+  ],
+  &quot;conflicts&quot;: [
+    {
+      &quot;dependent&quot;: &quot;tracewise-plugin&quot;,
+      &quot;package&quot;: &quot;tracewise-core&quot;,
+      &quot;requires&quot;: &quot;&lt;2,&gt;=1&quot;,
+      &quot;known&quot;: true,
+      &quot;installed&quot;: &quot;2.2.0&quot;
+    }
+  ],
+  &quot;truncated&quot;: false
+}</pre></details><details><summary><span class="id">E4</span>
+      <span><strong>失败位置</strong><code>read_traceback_frame</code>
+      <span class="body">src/service.py:1  from tracewise_core import ClientConfig</span></span></summary>
+      <pre>{
+  &quot;citation&quot;: &quot;src/service.py:1&quot;,
+  &quot;window&quot;: [
+    {
+      &quot;line&quot;: 1,
+      &quot;text&quot;: &quot;from tracewise_core import ClientConfig&quot;
+    },
+    {
+      &quot;line&quot;: 2,
+      &quot;text&quot;: &quot;&quot;
+    },
+    {
+      &quot;line&quot;: 3,
+      &quot;text&quot;: &quot;&quot;
+    },
+    {
+      &quot;line&quot;: 4,
+      &quot;text&quot;: &quot;def create_client(endpoint: str) -&gt; ClientConfig:&quot;
+    }
+  ]
+}</pre></details><details><summary><span class="id">E5</span>
+      <span><strong>资料检索</strong><code>search_python_knowledge</code>
+      <span class="body">knowledge/python-imports.md:7  Python imports, missing modules, and frames</span></span></summary>
+      <pre>{
+  &quot;hits&quot;: [
+    {
+      &quot;citation&quot;: &quot;knowledge/python-imports.md:7&quot;,
+      &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
+      &quot;excerpt&quot;: &quot;`ImportError: cannot import name X` means Python found a module but did not provide the requested name. Read the exact import line and inspect the installed distribution version and package&#x27;s declared requirements. A circular import and an API change can look similar; require evidence before ranking either cause.&quot;,
+      &quot;score&quot;: 6.912
+    },
+    {
+      &quot;citation&quot;: &quot;knowledge/safe-diagnosis.md:7&quot;,
+      &quot;heading&quot;: &quot;Safe diagnosis principles&quot;,
+      &quot;excerpt&quot;: &quot;A diagnosis should separate observed facts from hypotheses, cite project paths and lines, rank plausible causes, and state what evidence would falsify the top hypothesis. A successful `pip check` cannot rule out runtime API mismatches, import shadowing, missing optional extras, or application bugs.&quot;,
+      &quot;score&quot;: 3.92
+    },
+    {
+      &quot;citation&quot;: &quot;knowledge/python-imports.md:3&quot;,
+      &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
+      &quot;excerpt&quot;: &quot;A Python import name and an installable distribution name are not guaranteed to match. For example, the distribution `Pillow` provides the import package `PIL`. Use distribution metadata and the failing import statement as separate evidence; do not assume that installing the similarly named package fixes the problem.&quot;,
+      &quot;score&quot;: 3.407
+    }
+  ]
+}</pre></details><details><summary><span class="id">E6</span>
+      <span><strong>候选版本</strong><code>validate_candidate_version</code>
+      <span class="body">tracewise-core 1.9.8 · 满足已核对的范围（仅元数据）
+假设替换：requirements.txt:1 tracewise-core&gt;=2,&lt;3</span></span></summary>
+      <pre>{
+  &quot;valid&quot;: true,
+  &quot;package&quot;: &quot;tracewise-core&quot;,
+  &quot;candidate_version&quot;: &quot;1.9.8&quot;,
+  &quot;proposed_constraint&quot;: &quot;&lt;2,&gt;=1.9&quot;,
+  &quot;checks&quot;: 1,
+  &quot;replaces_current_declarations&quot;: [
+    &quot;requirements.txt:1 tracewise-core&gt;=2,&lt;3&quot;
+  ],
+  &quot;other_declarations&quot;: [],
+  &quot;reverse_dependency_conflicts&quot;: [],
+  &quot;uncertain&quot;: [],
+  &quot;note&quot;: &quot;Only compares observed metadata; does not resolve, install or run a candidate.&quot;
+}</pre></details></section>
+      <aside><h2>诊断笔记</h2>
+      <div class="count">4 轮决策　/　6 次工具调用</div>
+      <h3>初步判断</h3><p>tracewise-plugin 要求 tracewise-core&lt;2,&gt;=1，但当前是 2.2.0。存在版本冲突；是否导致本次导入错误仍需复现确认。按示例假设将直接依赖改为 1.9.8，该版本满足已核对的反向约束。</p><h3>如何验证</h3><p>先查插件支持范围和符号变更记录。在一次性环境对齐依赖，重新解析后做 pip check，再复现原导入；若仍失败，转查同名模块遮蔽或循环导入。</p><h3>还不能确定</h3><p>候选版本是否已发布、可安装并导出所需符号尚未验证；版本冲突也不能单独证明导入失败由此导致。</p><div class="refs">依据　E1 · E2 · E3 · E4 · E5 · E6</div>
+      <h3>本地复现</h3><code>python -m tracewise demo --case conflict</code>
+      </aside></div></article><article class="compatible">
+      <small>CASE 02 / 03　 ·　PYTHON 3.12.8
+      </small><h1>版本要求对得上，导入仍然失败。</h1><p class="intro">和第一例共用报错与源码。只改变插件的兼容范围和相应的检查结果，版本冲突就不再成立。</p>
+      <pre class="trace">Traceback (most recent call last):
+  File &quot;src/service.py&quot;, line 1, in &lt;module&gt;
+    from tracewise_core import ClientConfig
+ImportError: cannot import name &#x27;ClientConfig&#x27; from &#x27;tracewise_core&#x27;</pre>
+      <div class="cols"><section><h2>调查记录 <em>点击条目展开工具原文</em></h2><details><summary><span class="id">E1</span>
+      <span><strong>异常</strong><code>analyze_traceback</code>
+      <span class="body">ImportError: cannot import name &#x27;ClientConfig&#x27; from &#x27;tracewise_core&#x27;</span></span></summary>
+      <pre>{
+  &quot;exception_type&quot;: &quot;ImportError&quot;,
+  &quot;message&quot;: &quot;cannot import name &#x27;ClientConfig&#x27; from &#x27;tracewise_core&#x27;&quot;,
+  &quot;frames&quot;: [
+    {
+      &quot;path&quot;: &quot;src/service.py&quot;,
+      &quot;line&quot;: 1,
+      &quot;function&quot;: &quot;&lt;module&gt;&quot;
+    }
+  ]
+}</pre></details><details><summary><span class="id">E2</span>
+      <span><strong>项目声明</strong><code>inspect_project_manifests</code>
+      <span class="body">requirements.txt:1  tracewise-core&gt;=2,&lt;3 (runtime)
+requirements.txt:2  tracewise-plugin==1.4.0 (runtime)</span></span></summary>
+      <pre>{
+  &quot;manifests&quot;: [
+    {
+      &quot;path&quot;: &quot;requirements.txt&quot;,
+      &quot;bytes&quot;: 45
+    }
+  ],
+  &quot;requirements&quot;: [
+    {
+      &quot;name&quot;: &quot;tracewise-core&quot;,
+      &quot;specifier&quot;: &quot;&lt;3,&gt;=2&quot;,
+      &quot;raw&quot;: &quot;tracewise-core&gt;=2,&lt;3&quot;,
+      &quot;source&quot;: &quot;requirements.txt&quot;,
+      &quot;line&quot;: 1,
+      &quot;scope&quot;: &quot;runtime&quot;,
+      &quot;marker&quot;: null
+    },
+    {
+      &quot;name&quot;: &quot;tracewise-plugin&quot;,
+      &quot;specifier&quot;: &quot;==1.4.0&quot;,
+      &quot;raw&quot;: &quot;tracewise-plugin==1.4.0&quot;,
+      &quot;source&quot;: &quot;requirements.txt&quot;,
+      &quot;line&quot;: 2,
+      &quot;scope&quot;: &quot;runtime&quot;,
+      &quot;marker&quot;: null
+    }
+  ],
+  &quot;notices&quot;: []
+}</pre></details><details><summary><span class="id">E3</span>
+      <span><strong>环境快照</strong><code>inspect_python_environment</code>
+      <span class="body">Python 3.12.8 · pip check：通过
+tracewise-core 2.2.0
+tracewise-plugin 1.4.0
+tracewise-plugin 要求 tracewise-core&lt;3,&gt;=2</span></span></summary>
+      <pre>{
+  &quot;source&quot;: &quot;synthetic&quot;,
+  &quot;python&quot;: &quot;3.12.8&quot;,
+  &quot;available&quot;: true,
+  &quot;pip_check_exit&quot;: 0,
+  &quot;requested&quot;: [
+    &quot;tracewise-core&quot;,
+    &quot;tracewise-plugin&quot;
+  ],
+  &quot;packages&quot;: [
+    {
+      &quot;name&quot;: &quot;tracewise-core&quot;,
+      &quot;version&quot;: &quot;2.2.0&quot;
+    },
+    {
+      &quot;name&quot;: &quot;tracewise-plugin&quot;,
+      &quot;version&quot;: &quot;1.4.0&quot;
+    }
+  ],
+  &quot;reverse&quot;: [
+    {
+      &quot;dependent&quot;: &quot;tracewise-plugin&quot;,
+      &quot;package&quot;: &quot;tracewise-core&quot;,
+      &quot;requires&quot;: &quot;&lt;3,&gt;=2&quot;,
+      &quot;known&quot;: true
+    }
+  ],
+  &quot;conflicts&quot;: [],
+  &quot;truncated&quot;: false
+}</pre></details><details><summary><span class="id">E4</span>
+      <span><strong>失败位置</strong><code>read_traceback_frame</code>
+      <span class="body">src/service.py:1  from tracewise_core import ClientConfig</span></span></summary>
+      <pre>{
+  &quot;citation&quot;: &quot;src/service.py:1&quot;,
+  &quot;window&quot;: [
+    {
+      &quot;line&quot;: 1,
+      &quot;text&quot;: &quot;from tracewise_core import ClientConfig&quot;
+    },
+    {
+      &quot;line&quot;: 2,
+      &quot;text&quot;: &quot;&quot;
+    },
+    {
+      &quot;line&quot;: 3,
+      &quot;text&quot;: &quot;&quot;
+    },
+    {
+      &quot;line&quot;: 4,
+      &quot;text&quot;: &quot;def create_client(endpoint: str) -&gt; ClientConfig:&quot;
+    }
+  ]
+}</pre></details><details><summary><span class="id">E5</span>
+      <span><strong>资料检索</strong><code>search_python_knowledge</code>
+      <span class="body">knowledge/python-imports.md:7  Python imports, missing modules, and frames</span></span></summary>
+      <pre>{
+  &quot;hits&quot;: [
+    {
+      &quot;citation&quot;: &quot;knowledge/python-imports.md:7&quot;,
+      &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
+      &quot;excerpt&quot;: &quot;`ImportError: cannot import name X` means Python found a module but did not provide the requested name. Read the exact import line and inspect the installed distribution version and package&#x27;s declared requirements. A circular import and an API change can look similar; require evidence before ranking either cause.&quot;,
+      &quot;score&quot;: 6.912
+    },
+    {
+      &quot;citation&quot;: &quot;knowledge/safe-diagnosis.md:7&quot;,
+      &quot;heading&quot;: &quot;Safe diagnosis principles&quot;,
+      &quot;excerpt&quot;: &quot;A diagnosis should separate observed facts from hypotheses, cite project paths and lines, rank plausible causes, and state what evidence would falsify the top hypothesis. A successful `pip check` cannot rule out runtime API mismatches, import shadowing, missing optional extras, or application bugs.&quot;,
+      &quot;score&quot;: 3.92
+    },
+    {
+      &quot;citation&quot;: &quot;knowledge/python-imports.md:3&quot;,
+      &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
+      &quot;excerpt&quot;: &quot;A Python import name and an installable distribution name are not guaranteed to match. For example, the distribution `Pillow` provides the import package `PIL`. Use distribution metadata and the failing import statement as separate evidence; do not assume that installing the similarly named package fixes the problem.&quot;,
+      &quot;score&quot;: 3.407
+    }
+  ]
+}</pre></details></section>
+      <aside><h2>诊断笔记</h2>
+      <div class="count">3 轮决策　/　5 次工具调用</div>
+      <h3>初步判断</h3><p>优先排查导出符号变化、同名模块遮蔽或循环导入。已收集的元数据不足以认定版本冲突。</p><h3>如何验证</h3><p>核对实际加载路径、公开 API 和导入顺序；即使 pip check 通过，也要单独复现失败导入。</p><h3>还不能确定</h3><p>未验证加载的文件、符号是否存在或模块是否初始化完成。</p><div class="refs">依据　E1 · E2 · E3 · E4 · E5</div>
+      <h3>本地复现</h3><code>python -m tracewise demo --case compatible</code>
+      </aside></div></article><article class="missing">
+      <small>CASE 03 / 03　 ·　PYTHON 3.12.8
+      </small><h1>模块缺失：PIL 与 Pillow</h1><p class="intro">导入名不一定等于分发名。项目写了 Pillow，环境里却没有它的分发记录。</p>
+      <pre class="trace">Traceback (most recent call last):
+  File &quot;thumbnail.py&quot;, line 1, in &lt;module&gt;
+    import PIL
+ModuleNotFoundError: No module named &#x27;PIL&#x27;</pre>
+      <div class="cols"><section><h2>调查记录 <em>点击条目展开工具原文</em></h2><details><summary><span class="id">E1</span>
+      <span><strong>异常</strong><code>analyze_traceback</code>
+      <span class="body">ModuleNotFoundError: No module named &#x27;PIL&#x27;</span></span></summary>
+      <pre>{
+  &quot;exception_type&quot;: &quot;ModuleNotFoundError&quot;,
+  &quot;message&quot;: &quot;No module named &#x27;PIL&#x27;&quot;,
+  &quot;frames&quot;: [
+    {
+      &quot;path&quot;: &quot;thumbnail.py&quot;,
+      &quot;line&quot;: 1,
+      &quot;function&quot;: &quot;&lt;module&gt;&quot;
+    }
+  ]
+}</pre></details><details><summary><span class="id">E2</span>
+      <span><strong>项目声明</strong><code>inspect_project_manifests</code>
+      <span class="body">requirements.txt:1  Pillow&gt;=10 (runtime)</span></span></summary>
+      <pre>{
+  &quot;manifests&quot;: [
+    {
+      &quot;path&quot;: &quot;requirements.txt&quot;,
+      &quot;bytes&quot;: 11
+    }
+  ],
+  &quot;requirements&quot;: [
+    {
+      &quot;name&quot;: &quot;Pillow&quot;,
+      &quot;specifier&quot;: &quot;&gt;=10&quot;,
+      &quot;raw&quot;: &quot;Pillow&gt;=10&quot;,
+      &quot;source&quot;: &quot;requirements.txt&quot;,
+      &quot;line&quot;: 1,
+      &quot;scope&quot;: &quot;runtime&quot;,
+      &quot;marker&quot;: null
+    }
+  ],
+  &quot;notices&quot;: []
+}</pre></details><details><summary><span class="id">E3</span>
+      <span><strong>环境快照</strong><code>inspect_python_environment</code>
+      <span class="body">Python 3.12.8 · pip check：通过
+未找到分发记录：pillow</span></span></summary>
+      <pre>{
+  &quot;source&quot;: &quot;synthetic&quot;,
+  &quot;python&quot;: &quot;3.12.8&quot;,
+  &quot;available&quot;: true,
+  &quot;pip_check_exit&quot;: 0,
+  &quot;requested&quot;: [
+    &quot;pillow&quot;
+  ],
+  &quot;packages&quot;: [],
+  &quot;reverse&quot;: [],
+  &quot;conflicts&quot;: [],
+  &quot;truncated&quot;: false
+}</pre></details><details><summary><span class="id">E4</span>
+      <span><strong>失败位置</strong><code>read_traceback_frame</code>
+      <span class="body">thumbnail.py:1  import PIL  # noqa: F401</span></span></summary>
+      <pre>{
+  &quot;citation&quot;: &quot;thumbnail.py:1&quot;,
+  &quot;window&quot;: [
+    {
+      &quot;line&quot;: 1,
+      &quot;text&quot;: &quot;import PIL  # noqa: F401&quot;
+    }
+  ]
+}</pre></details><details><summary><span class="id">E5</span>
+      <span><strong>资料检索</strong><code>search_python_knowledge</code>
+      <span class="body">knowledge/python-imports.md:3  Python imports, missing modules, and frames</span></span></summary>
+      <pre>{
+  &quot;hits&quot;: [
+    {
+      &quot;citation&quot;: &quot;knowledge/python-imports.md:3&quot;,
+      &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
+      &quot;excerpt&quot;: &quot;A Python import name and an installable distribution name are not guaranteed to match. For example, the distribution `Pillow` provides the import package `PIL`. Use distribution metadata and the failing import statement as separate evidence; do not assume that installing the similarly named package fixes the problem.&quot;,
+      &quot;score&quot;: 4.206
+    },
+    {
+      &quot;citation&quot;: &quot;knowledge/python-imports.md:5&quot;,
+      &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
+      &quot;excerpt&quot;: &quot;`ModuleNotFoundError` means resolution could not find a requested module. Check the selected interpreter, active virtual environment, import path, package layout, and spelling before recommending an install. An import can also be shadowed by a local file such as `json.py` or `typing.py`.&quot;,
+      &quot;score&quot;: 3.389
+    },
+    {
+      &quot;citation&quot;: &quot;knowledge/python-imports.md:9&quot;,
+      &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
+      &quot;excerpt&quot;: &quot;When running a package module, `python -m package.module` selects the interpreter explicitly and puts the current execution context on the module search path. Compare `sys.executable`, `python -m pip --version`, and the interpreter used by the editor or service. A globally installed package does not prove it is installed in the project&#x27;s virtual environment.&quot;,
+      &quot;score&quot;: 1.488
+    }
+  ]
+}</pre></details></section>
+      <aside><h2>诊断笔记</h2>
+      <div class="count">3 轮决策　/　5 次工具调用</div>
+      <h3>初步判断</h3><p>当前导入路径无法解析模块 PIL。PIL 通常由 Pillow 提供。当前环境未发现 Pillow 的分发记录。</p><h3>如何验证</h3><p>核对启动器、工作目录和导入名对应的分发包。若实际环境已包含该包，转查路径和包布局。</p><h3>还不能确定</h3><p>导入名不一定等于分发名；不能据此直接安装同名包。</p><div class="refs">依据　E1 · E2 · E3 · E4 · E5</div>
+      <h3>本地复现</h3><code>python -m tracewise demo --case missing</code>
+      </aside></div></article>
+<footer><span>重新生成：python scripts/build_casebook.py</span></footer></main></body></html>
