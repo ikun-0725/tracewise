@@ -21,6 +21,3 @@ build/
 .DS_Store
 Thumbs.db
 .idea/
-/docs/
-/00-先看这里.txt
-/constraints-win-py314.txt
