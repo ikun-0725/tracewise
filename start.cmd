@@ -13,7 +13,8 @@ if errorlevel 1 (
 echo [Tracewise] Creating a local .venv ...
 python -m venv .venv || goto :failed
 :check
-"%PY%" -I -c "from tracewise.cli import app" >nul 2>&1
+rem 核对导入的 tracewise 包入口与当前根目录一致，避免误启动其他项目的源码
+"%PY%" -I -c "from pathlib import Path; import tracewise; from tracewise.cli import app; assert Path(tracewise.__file__).resolve().parents[2] == Path.cwd().resolve()" >nul 2>&1
 if not errorlevel 1 goto :run
 echo [Tracewise] First installation needs internet to download packages.
 "%PY%" -I -m pip install --disable-pip-version-check -e ".[dev]" || goto :failed
