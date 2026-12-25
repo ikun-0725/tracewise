@@ -37,11 +37,14 @@ python -m venv .venv
 
 ## 开发检查
 
+先统一指定项目虚拟环境中的解释器，再执行检查。这样四条命令共用同一个解释器，避免 `python` 从 PATH 解析到系统环境；后续打开终端也无需重新创建环境：
+
 ```powershell
-python -m pytest -q
-python -m ruff check .
-python -m ruff format --check .
-python scripts/evaluate.py
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pytest -q
+& $py -m ruff check .
+& $py -m ruff format --check .
+& $py -X utf8 scripts/evaluate.py
 ```
 
 `fixtures/` 中的测试数据是诊断工具的合成示例。请勿安装这些依赖文件；它们只是示例的输入，并非 Tracewise 的安装要求。
