@@ -151,3 +151,34 @@ def test_all_offline_cases_have_real_source_and_retrieval():
         assert not any("error" in v for v in tools.values())
         assert "import " in tools[SOURCE]["window"][0]["text"]
         assert tools[SEARCH]["hits"][0]["citation"].startswith("knowledge/python-imports.md:")
+
+
+def test_unrelated_conflict_keeps_full_path_and_skips_check():
+    """异常指向 yaml.nodes 时，保留完整模块路径，附带冲突只作证据，不发无关候选核对。"""
+    project, _ = load_case("conflict")
+    text = "ModuleNotFoundError: No module named 'yaml.nodes'"
+    result = run_diagnosis(project, text, LocalPolicy(demo=True))
+    assert result["status"] == "complete"
+    assert CHECK not in [e["tool"] for e in result["events"]]
+    assert "yaml.nodes" in result["report"]["hypothesis"]
+    assert "PyYAML" in result["report"]["hypothesis"]
+    assert "另有依赖冲突" in result["report"]["unknown"]
+    env = next(e["data"] for e in result["events"] if e["tool"] == ENV)
+    assert "pyyaml" in env["requested"]
+
+
+@pytest.mark.parametrize(
+    ("message", "failed"),
+    [
+        ("module 'numpy' has no attribute 'complex'", "complex"),
+        ("module 'numpy' has no attribute 'aray'. Did you mean: 'array'?", "aray"),
+    ],
+)
+def test_attribute_error_requests_module_and_keeps_failed_name(tmp_path, message, failed):
+    """属性异常应把所属模块加入查询，并在异常消息中保留原失败属性名。"""
+    text = "AttributeError: " + message
+    result = run_diagnosis(Project.open(tmp_path), text, LocalPolicy())
+    env = next(e["data"] for e in result["events"] if e["tool"] == ENV)
+    assert "numpy" in env["requested"]
+    trace = next(e["data"] for e in result["events"] if e["tool"] == TRACE)
+    assert failed in trace["message"]
