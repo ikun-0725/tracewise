@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
-import re
-
 from langchain_core.messages import AIMessage
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion
 
 from .report import CHECK, DECLARED, ENV, SEARCH, SOURCE, TRACE, Report, observations
+from .tools import MAX_PACKAGE_COUNT
+from .traceback_parser import (
+    DISTRIBUTIONS,
+    MAX_PACKAGE_CHARS,
+    distribution_candidate,
+    import_path,
+)
 
 
 def _batch(offset, requests):
@@ -20,11 +25,6 @@ def _batch(offset, requests):
     return AIMessage(content="", tool_calls=calls)
 
 
-def _module(trace):
-    match = re.search(r"(?:No module named|from) ['\"]([\w.]+)['\"]", trace.get("message", ""))
-    return match[1].split(".")[0] if match else ""
-
-
 def _declared(manifest):
     return [
         r for r in manifest.get("requirements", []) if r["scope"] == "runtime" and not r["marker"]
@@ -32,14 +32,14 @@ def _declared(manifest):
 
 
 def _names(trace, manifest):
+    """异常候选排在清单之前，按 PEP 规范化稳定去重并跳过超长声明。"""
     names = []
-    module = _module(trace)
-    if module and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*[a-zA-Z0-9]|[a-zA-Z0-9]", module):
-        names.append(
-            {"PIL": "Pillow", "yaml": "PyYAML", "sklearn": "scikit-learn"}.get(module, module)
-        )
+    if package := distribution_candidate(trace):
+        names.append(package)
     names.extend(r["name"] for r in _declared(manifest))
-    return ",".join(list(dict.fromkeys(names))[:12])
+    unique = dict.fromkeys(canonicalize_name(name) for name in names)
+    eligible = [name for name in unique if len(name) <= MAX_PACKAGE_CHARS]
+    return ",".join(eligible[:MAX_PACKAGE_COUNT])
 
 
 def _direct_mismatch(manifest, env):
@@ -57,11 +57,19 @@ def _direct_mismatch(manifest, env):
 def _report(events, by_name):
     trace, manifest, env = (by_name.get(k, {}) for k in (TRACE, DECLARED, ENV))
     exc = trace.get("exception_type")
+    path = import_path(trace)
+    module = path.partition(".")[0] if path else ""
+    package = distribution_candidate(trace)
+    key = canonicalize_name(package) if package else ""
+    conflicts = env.get("conflicts", [])
+    related = [
+        row for row in conflicts if key in (row["package"], canonicalize_name(row["dependent"]))
+    ]
     cause = "现有证据不足以确定根因。"
     verify = "比对实际启动解释器、入口与项目目录，保留完整的最后一段异常，在独立环境做最小复现。"
     unknown = "未执行目标代码，运行时行为尚未验证。"
-    if env.get("conflicts"):
-        row = env["conflicts"][0]
+    if related and exc == "ImportError":
+        row = related[0]
         cause = (
             f"{row['dependent']} 要求 {row['package']}{row['requires']}，"
             f"但当前是 {row['installed']}。存在版本冲突；是否导致本次导入错误仍需复现确认。"
@@ -83,27 +91,35 @@ def _report(events, by_name):
             "候选版本是否已发布、可安装并导出所需符号尚未验证；"
             "版本冲突也不能单独证明导入失败由此导致。"
         )
-    elif mismatch := _direct_mismatch(manifest, env):
-        cause = mismatch + "环境可能与项目声明不同步，尚不能据此判断异常根因。"
-        verify = "在独立环境按原项目声明重新解析并复现；若报错不变，排除这项版本差异。"
     elif exc == "ModuleNotFoundError":
-        module = _module(trace)
-        cause = f"当前导入路径无法解析模块 {module or '（名称未知）'}。"
-        names = {canonicalize_name(d["name"]) for d in env.get("packages", [])}
-        if module == "PIL":
-            cause += "PIL 通常由 Pillow 提供。"
-            if env.get("available") and "pillow" in env["requested"] and "pillow" not in names:
-                cause += "当前环境未发现 Pillow 的分发记录。"
+        cause = f"当前导入路径无法解析模块 {path or '（名称未知）'}。"
+        if module in DISTRIBUTIONS:
+            cause += f"{module} 通常由 {package} 提供。"
+        installed = {canonicalize_name(d["name"]) for d in env.get("packages", [])}
+        if (
+            key
+            and env.get("available")
+            and not env.get("truncated")
+            and key in env["requested"]
+            and key not in installed
+        ):
+            cause += f"当前环境未发现 {package} 的分发记录。"
         verify = (
             "核对启动器、工作目录和导入名对应的分发包。若实际环境已包含该包，转查路径和包布局。"
         )
-        unknown = "导入名不一定等于分发名；不能据此直接安装同名包。"
+        unknown = "导入名不一定等于分发名，不能据此直接安装同名包。"
+    elif mismatch := _direct_mismatch(manifest, env):
+        cause = mismatch + "环境可能与项目声明不同步，尚不能据此判断异常根因。"
+        verify = "在独立环境按原项目声明重新解析并复现；若报错不变，排除这项版本差异。"
     elif exc == "ImportError":
         cause = "优先排查导出符号变化、同名模块遮蔽或循环导入。已收集的元数据不足以认定版本冲突。"
         verify = (
             "核对实际加载路径、公开 API 和导入顺序；即使 pip check 通过，也要单独复现失败导入。"
         )
         unknown = "未验证加载的文件、符号是否存在或模块是否初始化完成。"
+    # 让附带冲突留在证据里，但不把另一个包的版本当成本次异常的根因。
+    if len(conflicts) > (1 if related and exc == "ImportError" else 0):
+        unknown += "环境中另有依赖冲突，是否与本次异常相关仍需核实。"
     if not env.get("available"):
         unknown = "环境未知，未采集到安装元数据；" + unknown
     ids = [e["id"] for e in events if "error" not in e["data"]]
@@ -134,10 +150,19 @@ class LocalPolicy:
             if exc in ("ImportError", "ModuleNotFoundError"):
                 steps.append((SEARCH, {"query": exc + " " + trace.get("message", "")[:120]}))
             return _batch(len(events), steps)
+        # 仅当导入异常候选与观测到的冲突相关时，才核对示例候选版本。
+        package = distribution_candidate(trace)
+        key = canonicalize_name(package) if package else ""
+        related_conflict = [
+            c
+            for c in facts[ENV].get("conflicts", [])
+            if key in (c["package"], canonicalize_name(c["dependent"]))
+        ]
         if (
             self.demo
             and CHECK not in facts
-            and any(c["package"] == "tracewise-core" for c in facts[ENV].get("conflicts", []))
+            and trace.get("exception_type") == "ImportError"
+            and related_conflict
         ):
             return _batch(
                 len(events),
