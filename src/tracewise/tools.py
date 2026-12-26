@@ -10,7 +10,10 @@ from .environment import Environment, filtered, validate_candidate
 from .manifests import inspect_manifests
 from .retrieval import LocalKnowledge
 from .safety import Project, redact, safe_relative
-from .traceback_parser import parse_traceback
+from .traceback_parser import MAX_PACKAGE_CHARS, parse_traceback
+
+# 单次环境查询的包名数量上限，与解析器的包名长度常量分开维护。
+MAX_PACKAGE_COUNT = 12
 
 
 def _clean(value):
@@ -58,7 +61,7 @@ def build_tools(project: Project, traceback_text: str, knowledge: LocalKnowledge
         available=false means the environment is unknown, NOT that a package is missing.
         """
         names = [name.strip() for name in packages.split(",") if name.strip()]
-        if len(names) > 12 or any(len(name) > 100 for name in names):
+        if len(names) > MAX_PACKAGE_COUNT or any(len(name) > MAX_PACKAGE_CHARS for name in names):
             return encode({"error": "request up to 12 short distribution names"})
         return encode(filtered(env.snapshot(), names))
 
