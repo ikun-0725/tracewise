@@ -1,0 +1,46 @@
+# 离线流程的持续集成检查：仅做 Python job，不接入模型或前端。
+# 在推送、PR 和手动触发时，于四个 Python 版本上复核测试、格式与离线评估。
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# 最小权限：只读仓库内容。
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      # 字符串矩阵，避免版本号被解析成数字（如 3.10）。
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: 安装项目与开发依赖
+        run: python -m pip install -e ".[dev]"
+
+      - name: 运行单元测试
+        run: python -m pytest -q
+
+      - name: 检查代码规范
+        run: python -m ruff check .
+
+      - name: 检查代码格式
+        run: python -m ruff format --check .
+
+      - name: 运行离线评估
+        run: python -X utf8 scripts/evaluate.py
