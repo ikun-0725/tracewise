@@ -3,13 +3,52 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass
 
+from packaging.utils import InvalidName, canonicalize_name
+
 from .safety import MAX_TRACEBACK_CHARS, redact
 
+# 包名长度上限与常见导入名到分发名的映射，供候选查询与工具校验共用。
+MAX_PACKAGE_CHARS = 100
+DISTRIBUTIONS = {"PIL": "Pillow", "yaml": "PyYAML", "sklearn": "scikit-learn"}
+_MODULE_ATTRIBUTE = re.compile(
+    r"module ['\"]([\w.]{1,100})['\"] has no attribute ['\"](\w{1,80})['\"]\.?"
+    r"(?: Did you mean: ['\"](?P<suggestion>\w{1,80})['\"]\?)?"
+)
 _FRAME = re.compile(r'File ["\'](.+?)["\'], line (\d{1,9}), in ([^\r\n]+)')
 _EXCEPTION = re.compile(
     r"^([A-Za-z_][\w.]*(?:Error|Exception|Warning|Interrupt|Exit|Failure)|Exception)(?::\s*(.*))?$",
     re.M,
 )
+
+
+def module_attribute(message):
+    """分离属性异常的失败属性名与解释器的拼写建议，不把建议当成失败名。"""
+    return _MODULE_ATTRIBUTE.fullmatch(message)
+
+
+def import_path(trace):
+    """从解析后的异常中提取完整导入路径；ModuleNotFoundError 不截短子模块。"""
+    message = trace.get("message", "")
+    if trace.get("exception_type") == "AttributeError":
+        match = module_attribute(message)
+    elif trace.get("exception_type") in ("ModuleNotFoundError", "ImportError"):
+        match = re.search(r"(?:No module named|from) ['\"]([\w.]+)['\"]", message)
+    else:
+        return ""
+    return match[1] if match else ""
+
+
+def distribution_candidate(trace):
+    """同名分发包只是查询线索，不能证明故障进程实际加载了它。"""
+    module = import_path(trace).partition(".")[0]
+    name = DISTRIBUTIONS.get(module, module)
+    if not name or len(name) > MAX_PACKAGE_CHARS:
+        return ""
+    try:
+        canonicalize_name(name, validate=True)
+    except InvalidName:
+        return ""
+    return name
 
 
 @dataclass(frozen=True)
