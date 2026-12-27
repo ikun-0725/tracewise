@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from langchain_core.messages import AIMessage
-from packaging.specifiers import SpecifierSet
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.utils import canonicalize_name
-from packaging.version import InvalidVersion
+from packaging.version import InvalidVersion, Version
 
 from .report import CHECK, DECLARED, ENV, SEARCH, SOURCE, TRACE, Report, observations
 from .tools import MAX_PACKAGE_COUNT
@@ -45,11 +45,12 @@ def _names(trace, manifest):
 def _direct_mismatch(manifest, env):
     installed = {canonicalize_name(d["name"]): d["version"] for d in env.get("packages", [])}
     for req in _declared(manifest):
-        version = installed.get(canonicalize_name(req["name"]))
+        raw = installed.get(canonicalize_name(req["name"]))
         try:
+            version = Version(raw) if raw else None
             if version and not SpecifierSet(req["specifier"]).contains(version, prereleases=True):
-                return f"{req['raw']} 与所选环境的 {version} 不一致。"
-        except InvalidVersion:
+                return f"{req['raw']} 与所选环境的 {raw} 不一致。"
+        except (InvalidVersion, InvalidSpecifier):
             continue
     return ""
 
@@ -129,6 +130,12 @@ def _report(events, by_name):
 class LocalPolicy:
     def __init__(self, *, demo=False):
         self.demo = demo
+        self.candidate = None
+
+    def configure_case(self, project):
+        """候选版本只从当前示例配置读取，普通诊断不使用。"""
+        if self.demo:
+            self.candidate = (project.demo_environment or {}).get("candidate")
 
     def bind_tools(self, tools):
         self.tools = {t.name for t in tools}
@@ -151,30 +158,18 @@ class LocalPolicy:
                 steps.append((SEARCH, {"query": exc + " " + trace.get("message", "")[:120]}))
             return _batch(len(events), steps)
         # 仅当导入异常候选与观测到的冲突相关时，才核对示例候选版本。
-        package = distribution_candidate(trace)
-        key = canonicalize_name(package) if package else ""
-        related_conflict = [
-            c
-            for c in facts[ENV].get("conflicts", [])
-            if key in (c["package"], canonicalize_name(c["dependent"]))
-        ]
+        candidate = self.candidate
         if (
             self.demo
+            and candidate
             and CHECK not in facts
             and trace.get("exception_type") == "ImportError"
-            and related_conflict
-        ):
-            return _batch(
-                len(events),
-                [
-                    (
-                        CHECK,
-                        {
-                            "package": "tracewise-core",
-                            "version": "1.9.8",
-                            "proposed_constraint": ">=1.9,<2",
-                        },
-                    )
-                ],
+            and canonicalize_name(distribution_candidate(trace))
+            == canonicalize_name(candidate["package"])
+            and any(
+                c["package"] == canonicalize_name(candidate["package"])
+                for c in facts[ENV].get("conflicts", [])
             )
+        ):
+            return _batch(len(events), [(CHECK, candidate)])
         return AIMessage(content=_report(events, facts).model_dump_json())
