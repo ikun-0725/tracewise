@@ -1,4 +1,5 @@
 {
+  "candidate": {"package": "tracewise-core", "version": "1.9.8", "proposed_constraint": ">=1.9,<2"},
   "python": "3.12.8", "pip_check_exit": 1,
   "pip_check": "tracewise-plugin 1.4.0 requires tracewise-core<2,>=1, but you have tracewise-core 2.2.0.",
   "packages": [
