@@ -120,18 +120,27 @@ def filtered(snapshot, names: Iterable[str]):
         if canonicalize_name(d["name"]) in keys
     ]
     versions = {canonicalize_name(row["name"]): row["version"] for row in rows}
+    # 显式解析版本，记录无法比较的记录，避免把坏版本误判成确定冲突。
+    invalid = []
+    parsed_versions = {}
+    for name, raw in versions.items():
+        try:
+            parsed_versions[name] = Version(raw)
+        except InvalidVersion:
+            invalid.append(name)
     relations = list(_relations(snapshot, keys))
     conflicts = []
     for rel in relations:
-        v = versions.get(rel["package"])
+        v = parsed_versions.get(rel["package"])
         if rel["known"] and v and not SpecifierSet(rel["requires"]).contains(v, prereleases=True):
-            conflicts.append({**rel, "installed": v})
+            conflicts.append({**rel, "installed": versions[rel["package"]]})
     return {
         "source": snapshot["source"],
         "python": snapshot.get("python"),
         "available": snapshot["available"],
         "pip_check_exit": snapshot.get("pip_check_exit"),
         "requested": keys,
+        "invalid_versions": invalid,
         "packages": rows[:12],
         "reverse": relations[:15],
         "conflicts": conflicts[:8],
