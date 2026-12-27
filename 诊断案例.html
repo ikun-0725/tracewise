@@ -425,7 +425,7 @@ ModuleNotFoundError: No module named &#x27;PIL&#x27;</pre>
 }</pre></details></section>
       <aside><h2>诊断笔记</h2>
       <div class="count">3 轮决策　/　5 次工具调用</div>
-      <h3>初步判断</h3><p>当前导入路径无法解析模块 PIL。PIL 通常由 Pillow 提供。当前环境未发现 Pillow 的分发记录。</p><h3>如何验证</h3><p>核对启动器、工作目录和导入名对应的分发包。若实际环境已包含该包，转查路径和包布局。</p><h3>还不能确定</h3><p>导入名不一定等于分发名；不能据此直接安装同名包。</p><div class="refs">依据　E1 · E2 · E3 · E4 · E5</div>
+      <h3>初步判断</h3><p>当前导入路径无法解析模块 PIL。PIL 通常由 Pillow 提供。当前环境未发现 Pillow 的分发记录。</p><h3>如何验证</h3><p>核对启动器、工作目录和导入名对应的分发包。若实际环境已包含该包，转查路径和包布局。</p><h3>还不能确定</h3><p>导入名不一定等于分发名，不能据此直接安装同名包。</p><div class="refs">依据　E1 · E2 · E3 · E4 · E5</div>
       <h3>本地复现</h3><code>python -m tracewise demo --case missing</code>
       </aside></div></article>
 <footer><span>重新生成：python scripts/build_casebook.py</span></footer></main></body></html>
