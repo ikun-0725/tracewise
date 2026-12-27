@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from langchain_core.tools import tool
+from packaging.utils import InvalidName, canonicalize_name
 
 from .environment import Environment, filtered, validate_candidate
 from .manifests import inspect_manifests
@@ -101,6 +102,10 @@ def build_tools(project: Project, traceback_text: str, knowledge: LocalKnowledge
 
         Supply a distribution, an exact version and a PEP 440 range. null means inconclusive.
         """
+        try:
+            canonicalize_name(package, validate=True)
+        except InvalidName:
+            return encode({"error": "invalid distribution name"})
         return encode(
             validate_candidate(project, package, version, proposed_constraint, env.snapshot())
         )
