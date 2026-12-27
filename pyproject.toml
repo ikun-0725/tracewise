@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9,<10", "ruff>=0.14,<1"]
+dev = ["PyYAML>=6,<7", "numpy>=1.24,<3", "pytest>=9,<10", "ruff>=0.14,<1"]
 
 [project.scripts]
 tracewise = "tracewise.cli:app"
