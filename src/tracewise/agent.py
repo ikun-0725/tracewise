@@ -51,6 +51,8 @@ def _signature(call):
 class DiagnosticRun:
     def __init__(self, project: Project, traceback_text: str, model, knowledge_dir=KNOWLEDGE_DIR):
         tools = build_tools(project, traceback_text, LocalKnowledge(knowledge_dir))
+        if hasattr(model, "configure_case"):
+            model.configure_case(project)
         self.names = {t.name for t in tools}
         self.model = model.bind_tools(tools)
         self.executor = ToolNode(tools, handle_tool_errors="tool failed")
