@@ -1,0 +1,245 @@
+[
+  {
+    "id": "pin-low",
+    "group": "direct",
+    "error": "ImportError: cannot import name 'Image' from 'PIL'",
+    "packages": [["Pillow", "9.5"]],
+    "requirements": "Pillow>=10",
+    "include": "不一致",
+    "exclude": "未发现",
+    "kind": "installed",
+    "package": "pillow",
+    "version": "9.5",
+    "constraint_checks": [
+      {
+        "relation": "project_declaration",
+        "package": "pillow",
+        "dependent": null,
+        "declared": ">=10",
+        "installed": "9.5",
+        "status": "violated"
+      }
+    ]
+  },
+  {
+    "id": "pin-high",
+    "group": "direct",
+    "error": "ImportError: cannot import name 'x' from 'demo'",
+    "packages": [["aaa", "1"], ["demo", "3"]],
+    "requirements": "aaa>=2\ndemo<2",
+    "include": "demo<2",
+    "exclude": "aaa",
+    "kind": "installed",
+    "package": "demo",
+    "version": "3",
+    "constraint_checks": [
+      {
+        "relation": "project_declaration",
+        "package": "aaa",
+        "dependent": null,
+        "declared": ">=2",
+        "installed": "1",
+        "status": "violated"
+      },
+      {
+        "relation": "project_declaration",
+        "package": "demo",
+        "dependent": null,
+        "declared": "<2",
+        "installed": "3",
+        "status": "violated"
+      }
+    ]
+  },
+  {
+    "id": "conflict",
+    "group": "reverse",
+    "error": "ImportError: cannot import name 'ClientConfig' from 'tracewise_core'",
+    "packages": [["tracewise-core", "2.2"], ["addon", "1", ["tracewise-core<2"]]],
+    "requirements": "tracewise-core>=2",
+    "include": "存在版本冲突",
+    "exclude": "已确定",
+    "kind": "installed",
+    "package": "tracewise-core",
+    "version": "2.2",
+    "constraint_checks": [
+      {
+        "relation": "project_declaration",
+        "package": "tracewise-core",
+        "dependent": null,
+        "declared": ">=2",
+        "installed": "2.2",
+        "status": "satisfied"
+      },
+      {
+        "relation": "reverse_dependency",
+        "package": "tracewise-core",
+        "dependent": "addon",
+        "declared": "<2",
+        "installed": "2.2",
+        "status": "violated"
+      }
+    ]
+  },
+  {
+    "id": "later",
+    "group": "reverse",
+    "error": "ImportError: cannot import name 'part' from 'second'",
+    "packages": [["first", "2"], ["second", "4"], ["addon", "1", ["first<2", "second<3"]]],
+    "requirements": "first\nsecond",
+    "include": "second<3",
+    "exclude": "first<2",
+    "kind": "installed",
+    "package": "second",
+    "version": "4",
+    "constraint_checks": [
+      {
+        "relation": "reverse_dependency",
+        "package": "first",
+        "dependent": "addon",
+        "declared": "<2",
+        "installed": "2",
+        "status": "violated"
+      },
+      {
+        "relation": "reverse_dependency",
+        "package": "second",
+        "dependent": "addon",
+        "declared": "<3",
+        "installed": "4",
+        "status": "violated"
+      }
+    ]
+  },
+  {
+    "id": "yaml",
+    "group": "missing",
+    "error": "ModuleNotFoundError: No module named 'yaml'",
+    "packages": [],
+    "requirements": "",
+    "include": "未发现 PyYAML",
+    "exclude": "已找到",
+    "kind": "not_found",
+    "package": "pyyaml",
+    "version": null,
+    "constraint_checks": []
+  },
+  {
+    "id": "sklearn",
+    "group": "missing",
+    "error": "ModuleNotFoundError: No module named 'sklearn'",
+    "packages": [],
+    "requirements": "",
+    "include": "未发现 scikit-learn",
+    "exclude": "已找到",
+    "kind": "not_found",
+    "package": "scikit-learn",
+    "version": null,
+    "constraint_checks": []
+  },
+  {
+    "id": "mixed",
+    "group": "noise",
+    "error": "ModuleNotFoundError: No module named 'PIL'",
+    "packages": [["core", "2"], ["addon", "1", ["core<2"]]],
+    "requirements": "core\nPillow",
+    "include": "未发现 Pillow",
+    "exclude": "addon",
+    "kind": "not_found",
+    "package": "pillow",
+    "version": null,
+    "constraint_checks": [
+      {
+        "relation": "reverse_dependency",
+        "package": "core",
+        "dependent": "addon",
+        "declared": "<2",
+        "installed": "2",
+        "status": "violated"
+      }
+    ]
+  },
+  {
+    "id": "mixed-installed",
+    "group": "noise",
+    "error": "ModuleNotFoundError: No module named 'PIL'",
+    "packages": [["core", "2"], ["addon", "1", ["core<2"]], ["Pillow", "12"]],
+    "requirements": "core\nPillow",
+    "include": "已找到 Pillow",
+    "exclude": "未发现",
+    "kind": "installed",
+    "package": "pillow",
+    "version": "12",
+    "constraint_checks": [
+      {
+        "relation": "reverse_dependency",
+        "package": "core",
+        "dependent": "addon",
+        "declared": "<2",
+        "installed": "2",
+        "status": "violated"
+      }
+    ]
+  },
+  {
+    "id": "unknown",
+    "group": "unknown",
+    "error": "ModuleNotFoundError: No module named 'PIL'",
+    "packages": null,
+    "requirements": "Pillow",
+    "include": "PIL",
+    "exclude": "未发现",
+    "kind": "unknown",
+    "package": null,
+    "version": null,
+    "constraint_checks": []
+  },
+  {
+    "id": "no-probe",
+    "group": "unknown",
+    "error": "ModuleNotFoundError: No module named 'yaml'",
+    "packages": null,
+    "requirements": "",
+    "include": "PyYAML",
+    "exclude": "未发现",
+    "kind": "unknown",
+    "package": null,
+    "version": null,
+    "constraint_checks": []
+  },
+  {
+    "id": "ambiguous",
+    "group": "insufficient",
+    "error": "ValueError: bad value",
+    "packages": [],
+    "requirements": "",
+    "include": "证据不足",
+    "exclude": "安装",
+    "kind": "available",
+    "package": null,
+    "version": null,
+    "constraint_checks": []
+  },
+  {
+    "id": "symbol",
+    "group": "insufficient",
+    "error": "ImportError: cannot import name 'x' from 'demo'",
+    "packages": [["demo", "1"]],
+    "requirements": "demo==1",
+    "include": "不足",
+    "exclude": "存在版本冲突",
+    "kind": "installed",
+    "package": "demo",
+    "version": "1",
+    "constraint_checks": [
+      {
+        "relation": "project_declaration",
+        "package": "demo",
+        "dependent": null,
+        "declared": "==1",
+        "installed": "1",
+        "status": "satisfied"
+      }
+    ]
+  }
+]
