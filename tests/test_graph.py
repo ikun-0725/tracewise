@@ -3,6 +3,7 @@ import json
 import pytest
 from langchain_core.messages import AIMessage
 
+from tracewise import FIXTURE
 from tracewise.agent import run_diagnosis
 from tracewise.cli import load_case
 from tracewise.demo_model import LocalPolicy
@@ -182,3 +183,18 @@ def test_attribute_error_requests_module_and_keeps_failed_name(tmp_path, message
     assert "numpy" in env["requested"]
     trace = next(e["data"] for e in result["events"] if e["tool"] == TRACE)
     assert failed in trace["message"]
+
+
+def test_broken_installed_version_does_not_produce_conflict_or_candidate():
+    """已安装版本不可解析时，不产生确定冲突，也不触发示例候选核对。"""
+    env = json.loads((FIXTURE / "lab_environment.json").read_text(encoding="utf-8"))
+    env["packages"][0]["version"] = "broken"
+    project, trace = load_case("conflict")
+    broken = Project.open(project.root, demo_environment={**env, "available": True})
+    result = run_diagnosis(broken, trace, LocalPolicy(demo=True))
+    data = {e["tool"]: e["data"] for e in result["events"]}
+    assert data[ENV]["invalid_versions"] == ["tracewise-core"]
+    assert data[ENV]["conflicts"] == []
+    assert CHECK not in data
+    assert "存在版本冲突" not in result["report"]["hypothesis"]
+    assert "1.9.8" not in result["report"]["hypothesis"]
