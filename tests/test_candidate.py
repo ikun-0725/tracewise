@@ -33,7 +33,7 @@ def test_malformed_candidate_is_not_accepted(tmp_path):
     assert result["valid"] is False
 
 
-def test_broken_installed_version_is_inconclusive_not_a_conflict():
+def test_broken_installed_version_is_recorded_without_conflict():
     """无法解析的已安装版本应记为无效版本，而不是产生确定冲突。"""
     root = FIXTURE
     env = json.loads((root / "lab_environment.json").read_text(encoding="utf-8"))
