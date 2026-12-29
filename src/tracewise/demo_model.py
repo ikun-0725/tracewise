@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import json
+
 from langchain_core.messages import AIMessage
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from .report import CHECK, DECLARED, ENV, SEARCH, SOURCE, TRACE, Report, observations
-from .tools import MAX_PACKAGE_COUNT
+from .tools import MAX_ARGUMENT_CHARS, MAX_PACKAGE_COUNT
 from .traceback_parser import (
     DISTRIBUTIONS,
     MAX_PACKAGE_CHARS,
@@ -42,10 +44,13 @@ def _names(trace, manifest):
     return ",".join(eligible[:MAX_PACKAGE_COUNT])
 
 
-def _direct_mismatch(manifest, env):
+def _direct_mismatch(manifest, env, key):
+    """只对照与异常候选包相关的声明，避免无关包的差异盖过本次问题。"""
     installed = {canonicalize_name(d["name"]): d["version"] for d in env.get("packages", [])}
     for req in _declared(manifest):
-        raw = installed.get(canonicalize_name(req["name"]))
+        if not key or canonicalize_name(req["name"]) != key:
+            continue
+        raw = installed.get(key)
         try:
             version = Version(raw) if raw else None
             if version and not SpecifierSet(req["specifier"]).contains(version, prereleases=True):
@@ -97,19 +102,16 @@ def _report(events, by_name):
         if module in DISTRIBUTIONS:
             cause += f"{module} 通常由 {package} 提供。"
         installed = {canonicalize_name(d["name"]) for d in env.get("packages", [])}
-        if (
-            key
-            and env.get("available")
-            and not env.get("truncated")
-            and key in env["requested"]
-            and key not in installed
-        ):
-            cause += f"当前环境未发现 {package} 的分发记录。"
         verify = (
             "核对启动器、工作目录和导入名对应的分发包。若实际环境已包含该包，转查路径和包布局。"
         )
         unknown = "导入名不一定等于分发名，不能据此直接安装同名包。"
-    elif mismatch := _direct_mismatch(manifest, env):
+        if key and key in installed:
+            cause += f"已找到 {package} 的分发记录，仍需核对导入路径。"
+            unknown += "探针独立启动，不能还原原进程的模块搜索路径。"
+        elif key and env.get("available") and not env.get("truncated") and key in env["requested"]:
+            cause += f"当前环境未发现 {package} 的分发记录。"
+    elif mismatch := _direct_mismatch(manifest, env, key):
         cause = mismatch + "环境可能与项目声明不同步，尚不能据此判断异常根因。"
         verify = "在独立环境按原项目声明重新解析并复现；若报错不变，排除这项版本差异。"
     elif exc == "ImportError":
@@ -123,6 +125,10 @@ def _report(events, by_name):
         unknown += "环境中另有依赖冲突，是否与本次异常相关仍需核实。"
     if not env.get("available"):
         unknown = "环境未知，未采集到安装元数据；" + unknown
+    if trace.get("collection_blocks"):
+        unknown += "本次只分析最后一段收集错误，其余报错请分开检查。"
+    if trace.get("group_type") and trace["group_type"] != exc:
+        unknown += "只分析异常组最后一个显示的分支，其他分支需单独核对。"
     ids = [e["id"] for e in events if "error" not in e["data"]]
     return Report(hypothesis=cause[:890], evidence=ids, verify=verify, unknown=unknown)
 
@@ -152,7 +158,9 @@ class LocalPolicy:
             steps = [(ENV, {"packages": names})]
             if SOURCE in self.tools and trace.get("frames"):
                 frame = trace["frames"][-1]
-                steps.append((SOURCE, {"path": frame["path"], "line": frame["line"]}))
+                args = {"path": frame["path"], "line": frame["line"]}
+                if len(json.dumps(args)) <= MAX_ARGUMENT_CHARS:
+                    steps.append((SOURCE, args))
             exc = trace.get("exception_type", "")
             if exc in ("ImportError", "ModuleNotFoundError"):
                 steps.append((SEARCH, {"query": exc + " " + trace.get("message", "")[:120]}))
