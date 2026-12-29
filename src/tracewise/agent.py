@@ -15,7 +15,7 @@ from . import KNOWLEDGE_DIR
 from .report import observations, validate_report
 from .retrieval import LocalKnowledge
 from .safety import Project, redact
-from .tools import build_tools
+from .tools import MAX_ARGUMENT_CHARS, build_tools
 
 MAX_REASONING_ROUNDS = 6
 MAX_CALLS = 12
@@ -101,7 +101,9 @@ class DiagnosticRun:
             ):
                 status = "budget"
             elif any(
-                c["name"] not in self.names or not c["id"] or len(_signature(c)[1]) > 2000
+                c["name"] not in self.names
+                or not c["id"]
+                or len(_signature(c)[1]) > MAX_ARGUMENT_CHARS
                 for c in calls
             ) or len({c["id"] for c in previous + calls}) != len(previous + calls):
                 status = "invalid_call"
