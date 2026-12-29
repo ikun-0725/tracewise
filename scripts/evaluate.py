@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from benchmark import evaluate
+
 from tracewise import KNOWLEDGE_DIR
 from tracewise.agent import run_diagnosis
 from tracewise.cli import load_case
@@ -65,7 +67,8 @@ def main():
         f"Hit@3: {sum(bool(i) for i in ranks)}/{len(cases)}"
     )
     print("Curated fixtures and queries only. Not model accuracy.")
-    return 0 if all(checks.values()) else 1
+    passed = evaluate()
+    return 0 if all(checks.values()) and passed else 1
 
 
 if __name__ == "__main__":
