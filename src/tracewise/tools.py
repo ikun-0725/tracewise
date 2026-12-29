@@ -15,6 +15,8 @@ from .traceback_parser import MAX_PACKAGE_CHARS, parse_traceback
 
 # 单次环境查询的包名数量上限，与解析器的包名长度常量分开维护。
 MAX_PACKAGE_COUNT = 12
+MAX_ARGUMENT_CHARS = 2_000
+MAX_RESULT_CHARS = 12_000
 
 
 def _clean(value):
@@ -29,7 +31,7 @@ def _clean(value):
 
 def encode(value):
     text = json.dumps(_clean(value), ensure_ascii=False)
-    if len(text) > 12000:
+    if len(text) > MAX_RESULT_CHARS:
         return json.dumps({"error": "result too large; narrow the request"})
     return text
 
@@ -43,7 +45,15 @@ def build_tools(project: Project, traceback_text: str, knowledge: LocalKnowledge
     def analyze_traceback() -> str:
         """Get the final exception, message and ordered traceback frames (last 30)."""
         data = parsed.as_dict()
-        del data["excerpt"]
+        data.pop("excerpt")
+        # 按实际 JSON 长度收缩，保留最靠近异常的完整帧，不拼造可读路径。
+        data = _clean(data)
+        while data["frames"]:
+            text = json.dumps(data, ensure_ascii=False)
+            if len(text) <= MAX_RESULT_CHARS:
+                return text
+            data["frames"].pop(0)
+            data["omitted_frames"] = data.get("omitted_frames", 0) + 1
         return encode(data)
 
     @tool
