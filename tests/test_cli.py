@@ -64,6 +64,49 @@ def test_check_offline_file_without_interpreter_keeps_environment_unknown(tmp_pa
     assert "not_found" not in result.stdout
 
 
+def test_check_multiple_collection_errors_only_uses_last_block(tmp_path: Path):
+    """多段 pytest 收集错误只分析最后一段，并在报告中说明。"""
+    trace = tmp_path / "failure.txt"
+    trace.write_text(
+        "_____ ERROR collecting tests/test_first.py _____\n"
+        "tests/test_first.py:7: in <module>\n"
+        "E   ModuleNotFoundError: No module named 'typer'\n"
+        "_____ ERROR collecting tests/test_second.py _____\n"
+        "tests/test_second.py:2: in <module>\n"
+        "E   ModuleNotFoundError: No module named 'rank_bm25'\n",
+        encoding="utf-8",
+    )
+    args = ["check", "-p", str(tmp_path), "-t", str(trace), "--json"]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    body = json.loads(result.stdout)
+    detail = next(e["data"] for e in body["events"] if e["tool"] == "analyze_traceback")
+    assert detail["collection_blocks"] == 2
+    assert [f["path"] for f in detail["frames"]] == ["tests/test_second.py"]
+    assert "rank_bm25" in body["report"]["hypothesis"]
+    assert "其余报错请分开检查" in body["report"]["unknown"]
+
+
+def test_large_trace_keeps_exception_and_reports_omissions(tmp_path: Path):
+    """60,000 字符内保留异常与省略标记，超限则按用法错误拒绝。"""
+    path = tmp_path / "trace.txt"
+    args = ["check", "-p", str(tmp_path), "-t", str(path), "--json"]
+    frames = ["x" * 1800] * 29 + ["tail"]
+    raw = "".join(f'  File "{name}.py", line 9, in test\n' for name in frames)
+    raw += "ValueError: " + "a" * (60000 - len(raw) - len("ValueError: "))
+    path.write_bytes(raw.encode())
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output[:180]
+    run = json.loads(result.stdout)
+    assert run["status"] == "complete"
+    trace = run["events"][0]["data"]
+    assert trace["exception_type"] == "ValueError" and trace["message_truncated"]
+    assert trace["frames"][-1]["path"] == "tail.py"
+    assert len(trace["frames"]) + trace["omitted_frames"] == len(frames)
+    path.write_bytes((raw + "!").encode())
+    assert CliRunner().invoke(app, args).exit_code == 2
+
+
 def test_check_rejects_empty_and_invalid_utf8_traceback(tmp_path: Path):
     """空白文件与非法 UTF-8 文本都应返回用法错误（退出码 2）。"""
     project = tmp_path / "project"
