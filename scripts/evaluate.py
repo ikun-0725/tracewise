@@ -55,6 +55,7 @@ def main():
         print("PASS" if passed else "FAIL", label)
     kb = LocalKnowledge(KNOWLEDGE_DIR)
     cases = json.loads(LABELS.read_text(encoding="utf8"))
+    cases.extend(json.loads(LABELS.with_name("retrieval_extra.json").read_text(encoding="utf8")))
     ranks = []
     for query, expected in cases:
         hits = [d["citation"] for d in kb.search(query, limit=3)]
@@ -67,8 +68,24 @@ def main():
         f"Hit@3: {sum(bool(i) for i in ranks)}/{len(cases)}"
     )
     print("Curated fixtures and queries only. Not model accuracy.")
+    # 独立记录新问法，保留漏检结果，不用这组问法调参。
+    holdout = json.loads(LABELS.with_name("retrieval_holdout.json").read_text(encoding="utf8"))
+    unseen = []
+    for query, expected in holdout:
+        hits = [d["citation"] for d in kb.search(query, limit=3)]
+        rank = hits.index(expected) + 1 if expected in hits else 0
+        unseen.append(rank)
+        print("holdout", rank or "-", query)
+    print(
+        f"Holdout Hit@1 {unseen.count(1)}/{len(holdout)} | "
+        f"Hit@3 {sum(map(bool, unseen))}/{len(holdout)}"
+    )
     passed = evaluate()
-    return 0 if all(checks.values()) and passed else 1
+    # 开发集只限制明显退步，个别排名变化仍需人工检查。
+    retrieval_ok = len(ranks) >= 20 and ranks.count(1) >= 17 and sum(map(bool, ranks)) >= 19
+    if not retrieval_ok:
+        print("FAIL retrieval regression")
+    return 0 if all(checks.values()) and passed and retrieval_ok else 1
 
 
 if __name__ == "__main__":
