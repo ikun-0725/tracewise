@@ -153,20 +153,20 @@ tracewise-plugin 1.4.0
     {
       &quot;citation&quot;: &quot;knowledge/python-imports.md:7&quot;,
       &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
-      &quot;excerpt&quot;: &quot;`ImportError: cannot import name X` means Python found a module but did not provide the requested name. Read the exact import line and inspect the installed distribution version and package&#x27;s declared requirements. A circular import and an API change can look similar; require evidence before ranking either cause.&quot;,
-      &quot;score&quot;: 6.912
+      &quot;excerpt&quot;: &quot;符号不存在时，既要排查循环导入，也要检查接口变更。`ImportError: cannot import name X` means Python found a module but did not provide the requested name. Read the exact import line and inspect the installed distribution version and package&#x27;s declared requirements. A circular import and an API change can look similar; require evidence before ranking either cause.&quot;,
+      &quot;score&quot;: 6.607
     },
     {
       &quot;citation&quot;: &quot;knowledge/safe-diagnosis.md:7&quot;,
       &quot;heading&quot;: &quot;Safe diagnosis principles&quot;,
       &quot;excerpt&quot;: &quot;A diagnosis should separate observed facts from hypotheses, cite project paths and lines, rank plausible causes, and state what evidence would falsify the top hypothesis. A successful `pip check` cannot rule out runtime API mismatches, import shadowing, missing optional extras, or application bugs.&quot;,
-      &quot;score&quot;: 3.92
+      &quot;score&quot;: 4.348
     },
     {
       &quot;citation&quot;: &quot;knowledge/python-imports.md:3&quot;,
       &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
-      &quot;excerpt&quot;: &quot;A Python import name and an installable distribution name are not guaranteed to match. For example, the distribution `Pillow` provides the import package `PIL`. Use distribution metadata and the failing import statement as separate evidence; do not assume that installing the similarly named package fixes the problem.&quot;,
-      &quot;score&quot;: 3.407
+      &quot;excerpt&quot;: &quot;排查导入名和安装包名的差异时，先查分发记录。A Python import name and an installable distribution name are not guaranteed to match. For example, the distribution `Pillow` provides the import package `PIL`. Use distribution metadata and the failing import statement as separate evidence; do not assume that installing the similarly named package fixes the problem.&quot;,
+      &quot;score&quot;: 3.307
     }
   ]
 }</pre></details><details><summary><span class="id">E6</span>
@@ -310,20 +310,20 @@ tracewise-plugin 要求 tracewise-core&lt;3,&gt;=2</span></span></summary>
     {
       &quot;citation&quot;: &quot;knowledge/python-imports.md:7&quot;,
       &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
-      &quot;excerpt&quot;: &quot;`ImportError: cannot import name X` means Python found a module but did not provide the requested name. Read the exact import line and inspect the installed distribution version and package&#x27;s declared requirements. A circular import and an API change can look similar; require evidence before ranking either cause.&quot;,
-      &quot;score&quot;: 6.912
+      &quot;excerpt&quot;: &quot;符号不存在时，既要排查循环导入，也要检查接口变更。`ImportError: cannot import name X` means Python found a module but did not provide the requested name. Read the exact import line and inspect the installed distribution version and package&#x27;s declared requirements. A circular import and an API change can look similar; require evidence before ranking either cause.&quot;,
+      &quot;score&quot;: 6.607
     },
     {
       &quot;citation&quot;: &quot;knowledge/safe-diagnosis.md:7&quot;,
       &quot;heading&quot;: &quot;Safe diagnosis principles&quot;,
       &quot;excerpt&quot;: &quot;A diagnosis should separate observed facts from hypotheses, cite project paths and lines, rank plausible causes, and state what evidence would falsify the top hypothesis. A successful `pip check` cannot rule out runtime API mismatches, import shadowing, missing optional extras, or application bugs.&quot;,
-      &quot;score&quot;: 3.92
+      &quot;score&quot;: 4.348
     },
     {
       &quot;citation&quot;: &quot;knowledge/python-imports.md:3&quot;,
       &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
-      &quot;excerpt&quot;: &quot;A Python import name and an installable distribution name are not guaranteed to match. For example, the distribution `Pillow` provides the import package `PIL`. Use distribution metadata and the failing import statement as separate evidence; do not assume that installing the similarly named package fixes the problem.&quot;,
-      &quot;score&quot;: 3.407
+      &quot;excerpt&quot;: &quot;排查导入名和安装包名的差异时，先查分发记录。A Python import name and an installable distribution name are not guaranteed to match. For example, the distribution `Pillow` provides the import package `PIL`. Use distribution metadata and the failing import statement as separate evidence; do not assume that installing the similarly named package fixes the problem.&quot;,
+      &quot;score&quot;: 3.307
     }
   ]
 }</pre></details></section>
@@ -409,20 +409,20 @@ ModuleNotFoundError: No module named &#x27;PIL&#x27;</pre>
     {
       &quot;citation&quot;: &quot;knowledge/python-imports.md:3&quot;,
       &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
-      &quot;excerpt&quot;: &quot;A Python import name and an installable distribution name are not guaranteed to match. For example, the distribution `Pillow` provides the import package `PIL`. Use distribution metadata and the failing import statement as separate evidence; do not assume that installing the similarly named package fixes the problem.&quot;,
-      &quot;score&quot;: 4.206
+      &quot;excerpt&quot;: &quot;排查导入名和安装包名的差异时，先查分发记录。A Python import name and an installable distribution name are not guaranteed to match. For example, the distribution `Pillow` provides the import package `PIL`. Use distribution metadata and the failing import statement as separate evidence; do not assume that installing the similarly named package fixes the problem.&quot;,
+      &quot;score&quot;: 4.022
     },
     {
       &quot;citation&quot;: &quot;knowledge/python-imports.md:5&quot;,
       &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
-      &quot;excerpt&quot;: &quot;`ModuleNotFoundError` means resolution could not find a requested module. Check the selected interpreter, active virtual environment, import path, package layout, and spelling before recommending an install. An import can also be shadowed by a local file such as `json.py` or `typing.py`.&quot;,
-      &quot;score&quot;: 3.389
+      &quot;excerpt&quot;: &quot;遇到模块遮蔽时，检查工作目录是否有同名文件。`ModuleNotFoundError` means resolution could not find a requested module. Check the selected interpreter, active virtual environment, import path, package layout, and spelling before recommending an install. An import can also be shadowed by a local file such as `json.py` or `typing.py`.&quot;,
+      &quot;score&quot;: 3.189
     },
     {
       &quot;citation&quot;: &quot;knowledge/python-imports.md:9&quot;,
       &quot;heading&quot;: &quot;Python imports, missing modules, and frames&quot;,
-      &quot;excerpt&quot;: &quot;When running a package module, `python -m package.module` selects the interpreter explicitly and puts the current execution context on the module search path. Compare `sys.executable`, `python -m pip --version`, and the interpreter used by the editor or service. A globally installed package does not prove it is installed in the project&#x27;s virtual environment.&quot;,
-      &quot;score&quot;: 1.488
+      &quot;excerpt&quot;: &quot;对照编辑器和终端里的解释器路径，检查虚拟环境是否一致。When running a package module, `python -m package.module` selects the interpreter explicitly and puts the current execution context on the module search path. Compare `sys.executable`, `python -m pip --version`, and the interpreter used by the editor or service. A globally installed package does not prove it is installed in the project&#x27;s virtual environment.&quot;,
+      &quot;score&quot;: 1.422
     }
   ]
 }</pre></details></section>
