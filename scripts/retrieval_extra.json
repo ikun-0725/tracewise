@@ -1,0 +1,50 @@
+[
+  [
+    "虚拟环境和编辑器路径不一致",
+    "knowledge/python-imports.md:9"
+  ],
+  [
+    "模块遮蔽 同名文件",
+    "knowledge/python-imports.md:5"
+  ],
+  [
+    "循环导入 符号不存在",
+    "knowledge/python-imports.md:7"
+  ],
+  [
+    "安装包名和导入名差异",
+    "knowledge/python-imports.md:3"
+  ],
+  [
+    "反向依赖 版本约束",
+    "knowledge/dependencies.md:7"
+  ],
+  [
+    "检查已安装的依赖是否兼容",
+    "knowledge/dependencies.md:3"
+  ],
+  [
+    "可选依赖 锁文件",
+    "knowledge/project-metadata.md:3"
+  ],
+  [
+    "离线排查 自动升级",
+    "knowledge/dependencies.md:9"
+  ],
+  [
+    "IDE points to a different interpreter sys.executable",
+    "knowledge/python-imports.md:9"
+  ],
+  [
+    "Pillow import name differs from distribution",
+    "knowledge/python-imports.md:3"
+  ],
+  [
+    "circular import missing symbol",
+    "knowledge/python-imports.md:7"
+  ],
+  [
+    "can a local json.py shadow a package",
+    "knowledge/python-imports.md:5"
+  ]
+]
