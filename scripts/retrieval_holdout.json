@@ -1,0 +1,26 @@
+[
+  [
+    "命令行能运行 但 IDE 选中了另一个 Python 解释器",
+    "knowledge/python-imports.md:9"
+  ],
+  [
+    "Dependency markers for sys_platform and extras",
+    "knowledge/dependencies.md:7"
+  ],
+  [
+    "用 pip 确认已有包能否共存",
+    "knowledge/dependencies.md:3"
+  ],
+  [
+    "为什么本地目录中的 typing.py 影响导入",
+    "knowledge/python-imports.md:5"
+  ],
+  [
+    "Do I have to install optional extras from a lockfile?",
+    "knowledge/project-metadata.md:3"
+  ],
+  [
+    "Does a candidate check download the wheel?",
+    "knowledge/dependencies.md:9"
+  ]
+]
